@@ -49,11 +49,55 @@ def open_camera(index):
     return cap
 
 
+def gui_available():
+    """False when OpenCV was built without GUI support (e.g. a *-headless wheel)."""
+    import platform
+    import cv2
+    if platform.system() == "Linux" and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        return False  # no display (SSH, early boot): probing would abort the process
+    try:
+        cv2.namedWindow("_probe")
+        cv2.destroyWindow("_probe")
+        return True
+    except cv2.error:
+        return False
+
+
+def close_windows():
+    import cv2
+    try:
+        cv2.destroyAllWindows()
+    except cv2.error:
+        pass
+
+
+def save_reference(frame, path):
+    import cv2
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    cv2.imwrite(path, frame)
+    print(f"[OK] Reference saved: {path}")
+
+
 def enroll(args):
+    import time
     import cv2
     cap = open_camera(args.camera)
-    print("Look at the camera. Press SPACE to capture, Q to cancel.")
     try:
+        if not gui_available():
+            print("[WARN] OpenCV has no GUI support, capturing without preview.")
+            print("       Look at the camera, taking the photo in 3 seconds...")
+            end = time.monotonic() + 3
+            frame = None
+            while time.monotonic() < end:  # keep reading so auto-exposure settles
+                ok, f = cap.read()
+                if ok:
+                    frame = f
+            if frame is None:
+                sys.exit("[ERROR] Camera not available")
+            save_reference(frame, args.reference)
+            return
+
+        print("Look at the camera. Press SPACE to capture, Q to cancel.")
         while True:
             ok, frame = cap.read()
             if not ok:
@@ -61,15 +105,13 @@ def enroll(args):
             cv2.imshow("enroll", frame)
             key = cv2.waitKey(1) & 0xFF
             if key == ord(" "):
-                os.makedirs(os.path.dirname(args.reference), exist_ok=True)
-                cv2.imwrite(args.reference, frame)
-                print(f"[OK] Reference saved: {args.reference}")
+                save_reference(frame, args.reference)
                 return
             if key == ord("q"):
                 return
     finally:
         cap.release()
-        cv2.destroyAllWindows()
+        close_windows()
 
 
 def make_verifier(args):
@@ -138,6 +180,10 @@ def main():
         sys.exit(f"[ERROR] Reference photo not found: {args.reference}\n"
                  f"        Run: python main.py --enroll")
 
+    if not args.headless and not gui_available():
+        print("[WARN] OpenCV has no GUI support, running headless. See README > Troubleshooting.")
+        args.headless = True
+
     cap = open_camera(args.camera)
 
     def read_frame():
@@ -156,9 +202,7 @@ def main():
         verdict = guard.run()
     finally:
         cap.release()
-        if not args.headless:
-            import cv2
-            cv2.destroyAllWindows()
+        close_windows()
 
     if verdict.granted:
         log_event(args.log, verdict, None, "none")

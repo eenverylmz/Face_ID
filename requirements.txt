@@ -1,5 +1,6 @@
+# Use Python 3.10-3.12. Newer Pythons may only get TensorFlow pre-releases.
 deepface>=0.0.93
-opencv-python
-tf-keras
-tensorflow
+tensorflow>=2.16,<2.22
+tf-keras>=2.16,<2.22
 numpy
+# OpenCV with GUI support is installed separately, see README (Install).

@@ -11,11 +11,19 @@ It is **fail-secure**: if the camera is unplugged or covered, access is denied i
 
 ## Install
 
+Use **Python 3.10–3.12**. On newer versions pip may only find TensorFlow pre-releases.
+
 ```bash
 git clone https://github.com/eenverylmz/Face_ID.git && cd Face_ID
-python3 -m venv .venv && source .venv/bin/activate
+python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+
+# DeepFace pulls in a headless OpenCV build (no windows). Swap it for one with GUI support:
+pip uninstall -y opencv-python opencv-python-headless opencv-contrib-python-headless
+pip install opencv-contrib-python
 ```
+
+No Python 3.12 on your system? `uv venv --python 3.12 .venv` downloads one automatically.
 
 ## Usage
 
@@ -89,6 +97,11 @@ Run the tests with `pytest -q`.
 - This is a second layer on top of the OS login, not a replacement for it. Someone who can boot another OS or kill the process before the timeout can bypass it.
 - Webcam-based anti-spoofing is weaker than IR depth sensors such as Windows Hello.
 - Reference photos and intruder images are biometric data. They are git-ignored and stay on the local machine.
+
+## Troubleshooting
+
+- **`The function is not implemented. Rebuild the library with ... GTK+`**: a headless OpenCV build is active. Run the two OpenCV commands from *Install* again. Without GUI support the tool still works: `--enroll` captures after a 3-second countdown and verification runs headless.
+- **TensorFlow / Keras import errors:** recreate the venv with Python 3.12.
 
 ## License
 
