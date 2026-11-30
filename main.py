@@ -118,11 +118,19 @@ def make_verifier(args):
     from deepface import DeepFace
     DeepFace.build_model("ArcFace")  # load once, up front
 
+    # The reference itself must contain a detectable face.
+    try:
+        DeepFace.extract_faces(img_path=args.reference, enforce_detection=True)
+    except ValueError:
+        sys.exit(f"[ERROR] No face found in {args.reference}. Run --enroll again.")
+
     def verify(frame):
-        import cv2
-        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        kwargs = dict(img1_path=rgb, img2_path=args.reference,
-                      model_name="ArcFace", enforce_detection=False)
+        # enforce_detection=True is a security requirement: with False, DeepFace
+        # embeds the whole image when no face is found, and two face-less images
+        # (covered camera vs. blank reference) can score as a "match".
+        # Frames are passed as BGR numpy arrays, which is what DeepFace expects.
+        kwargs = dict(img1_path=frame, img2_path=args.reference,
+                      model_name="ArcFace", enforce_detection=True)
         if args.anti_spoofing:
             kwargs["anti_spoofing"] = True
         try:
@@ -131,8 +139,8 @@ def make_verifier(args):
         except ValueError as exc:
             if "spoof" in str(exc).lower():
                 return None, False
-            return None, True
-        except Exception as exc:  # no face, decoding error, etc.
+            return None, True   # no face in frame: never counts as a match
+        except Exception as exc:
             print(f"[WARN] verify failed: {exc}")
             return None, True
 

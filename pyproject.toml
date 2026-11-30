@@ -1,0 +1,27 @@
+[project]
+name = "face-id"
+version = "1.0.0"
+description = "Face verification lock with intruder capture, JSON event logging and lock/shutdown response"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Enver Yılmaz" }]
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "deepface>=0.0.93",
+    "tensorflow>=2.16,<2.22",
+    "tf-keras>=2.16,<2.22",
+    "numpy",
+    # OpenCV build WITH GUI support (preview windows)
+    "opencv-contrib-python",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+# DeepFace depends on the headless OpenCV build, which would replace the GUI build
+# above and break cv2.imshow. Override it so it is never installed.
+override-dependencies = [
+    "opencv-contrib-python-headless; sys_platform == 'never'",
+]

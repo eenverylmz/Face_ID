@@ -7,35 +7,40 @@ A Python tool that runs at login and checks the person in front of the webcam ag
 3. **Log:** appends a structured JSON event to `logs/events.jsonl` that a SIEM can ingest (Wazuh, ELK, Splunk).
 4. **Respond:** locks the session or shuts the machine down.
 
-It is **fail-secure**: if the camera is unplugged or covered, access is denied instead of granted.
+It is **fail-secure**: if the camera is unplugged or covered, or no face is detected, access is denied instead of granted.
 
 ## Install
 
-Use **Python 3.10–3.12**. On newer versions pip may only find TensorFlow pre-releases.
+Uses [uv](https://docs.astral.sh/uv/). Python 3.12 is picked from `.python-version` and downloaded automatically if your system doesn't have it.
 
 ```bash
 git clone https://github.com/eenverylmz/Face_ID.git && cd Face_ID
+uv sync
+```
+
+`pyproject.toml` blocks DeepFace's headless OpenCV dependency, so the GUI build stays installed and preview windows work.
+
+<details><summary>Without uv (pip)</summary>
+
+```bash
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-
-# DeepFace pulls in a headless OpenCV build (no windows). Swap it for one with GUI support:
 pip uninstall -y opencv-python opencv-python-headless opencv-contrib-python-headless
 pip install opencv-contrib-python
 ```
-
-No Python 3.12 on your system? `uv venv --python 3.12 .venv` downloads one automatically.
+</details>
 
 ## Usage
 
 ```bash
 # 1. Save your reference photo (press SPACE)
-python main.py --enroll
+uv run main.py --enroll
 
 # 2. Test run with a preview window and no response action
-python main.py
+uv run main.py
 
 # 3. Real mode: no window, shut down on failure, block photo/screen spoofing
-python main.py --headless --action shutdown --anti-spoofing
+uv run main.py --headless --action shutdown --anti-spoofing
 ```
 
 | Option | Default | Description |
@@ -90,7 +95,7 @@ Face_ID/
 └── references/        # your reference photo (git-ignored)
 ```
 
-Run the tests with `pytest -q`.
+Run the tests with `uv run pytest -q`.
 
 ## Limitations
 
@@ -100,8 +105,8 @@ Run the tests with `pytest -q`.
 
 ## Troubleshooting
 
-- **`The function is not implemented. Rebuild the library with ... GTK+`**: a headless OpenCV build is active. Run the two OpenCV commands from *Install* again. Without GUI support the tool still works: `--enroll` captures after a 3-second countdown and verification runs headless.
-- **TensorFlow / Keras import errors:** recreate the venv with Python 3.12.
+- **`The function is not implemented. Rebuild the library with ... GTK+`**: a headless OpenCV build is active. Run `uv sync` again (pip users: rerun the two OpenCV commands). Without GUI support the tool still works: `--enroll` captures after a 3-second countdown and verification runs headless.
+- **TensorFlow / Keras import errors:** you are on Python 3.13+. Delete `.venv` and run `uv sync`.
 
 ## License
 
