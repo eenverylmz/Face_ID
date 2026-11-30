@@ -1,36 +1,95 @@
-# 🔐 Face_ID Python Project
+# Face_ID: Face Verification Lock with Intruder Capture
 
-This project uses Python and the DeepFace library to perform **real-time face verification**. It compares a live video feed from your webcam with a reference image to determine whether the faces match.
+A Python tool that runs at login and checks the person in front of the webcam against the owner's reference photo. If the owner isn't recognised within a set time, it acts like a small endpoint-security control:
 
-## 🚀 Features
+1. **Detect:** ArcFace face verification (DeepFace) on live webcam frames. Optional anti-spoofing rejects printed photos and phone screens.
+2. **Collect evidence:** saves the intruder's photo with a timestamp to `intruders/`.
+3. **Log:** appends a structured JSON event to `logs/events.jsonl` that a SIEM can ingest (Wazuh, ELK, Splunk).
+4. **Respond:** locks the session or shuts the machine down.
 
-- 🎥 Real-time webcam support using OpenCV
-- 🧠 Deep learning-based face recognition (ArcFace model)
-- 🧵 Background face verification using threading
-- ✅ Displays distance score and match result on screen
-- 🌈 Color-coded visual feedback (green/yellow/red)
-- 🔕 Suppresses TensorFlow warnings for cleaner logs
+It is **fail-secure**: if the camera is unplugged or covered, access is denied instead of granted.
 
----
-
-## 🛠 Requirements
-
-The following Python libraries are required:
-
-- `opencv-python`
-- `deepface`
-- `tensorflow`
-- `numpy`
-
-
-To install all dependencies:
+## Install
 
 ```bash
+git clone https://github.com/eenverylmz/Face_ID.git && cd Face_ID
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+```
 
-Face_ID_Python/
-│
-├── referances/
-│   └── Your_photo_here          # Reference face image
-├── main.py                # Main application script
-└── README.md              # This file
+## Usage
+
+```bash
+# 1. Save your reference photo (press SPACE)
+python main.py --enroll
+
+# 2. Test run with a preview window and no response action
+python main.py
+
+# 3. Real mode: no window, shut down on failure, block photo/screen spoofing
+python main.py --headless --action shutdown --anti-spoofing
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `--action` | `none` | `none`, `lock` or `shutdown` when verification fails |
+| `--timeout` | `20` | seconds the owner has to be recognised |
+| `--threshold` | `0.68` | ArcFace distance threshold (lower = stricter) |
+| `--anti-spoofing` | off | reject printed photos and screens |
+| `--headless` | off | no preview window (for autostart) |
+
+## Run at login (Linux)
+
+Edit the paths in `autostart/face-id.desktop`, then:
+
+```bash
+cp autostart/face-id.desktop ~/.config/autostart/
+```
+
+On Windows, create a Task Scheduler task with the trigger *At log on* that runs the same command.
+
+> Test with `--action lock` first. A wrong threshold combined with `--action shutdown` can lock you out of your own machine.
+
+## Event log and SIEM integration
+
+Each attempt writes one JSON line:
+
+```json
+{"timestamp": "2026-11-30T09:12:44+00:00", "app": "face_id", "host": "lenovo", "user": "enver",
+ "event": "access_denied", "reason": "timeout", "distance": 0.8123, "elapsed_s": 20.0,
+ "evidence": "intruders/intruder_20261130_121244.jpg", "action": "shutdown"}
+```
+
+`reason` is one of `match`, `timeout`, `spoof`, `camera_error`.
+
+To forward events to **Wazuh**, add this to the agent's `ossec.conf`:
+
+```xml
+<localfile>
+  <log_format>json</log_format>
+  <location>/home/YOUR_USER/Face_ID/logs/events.jsonl</location>
+</localfile>
+```
+
+## Project layout
+
+```
+Face_ID/
+├── main.py            # CLI: enroll, camera, DeepFace, preview, evidence
+├── guard.py           # decision logic, JSON logging, OS response (no ML deps, unit-tested)
+├── tests/             # pytest suite using a fake camera and a fake clock
+├── autostart/         # Linux autostart entry
+└── references/        # your reference photo (git-ignored)
+```
+
+Run the tests with `pytest -q`.
+
+## Limitations
+
+- This is a second layer on top of the OS login, not a replacement for it. Someone who can boot another OS or kill the process before the timeout can bypass it.
+- Webcam-based anti-spoofing is weaker than IR depth sensors such as Windows Hello.
+- Reference photos and intruder images are biometric data. They are git-ignored and stay on the local machine.
+
+## License
+
+MIT

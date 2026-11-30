@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Face_ID
+Comment=Verify the owner's face after login; lock/shut down on failure
+# Edit the paths below, then copy this file to ~/.config/autostart/
+Exec=/home/YOUR_USER/Face_ID/.venv/bin/python /home/YOUR_USER/Face_ID/main.py --headless --action shutdown --anti-spoofing
+X-GNOME-Autostart-enabled=true
+NoDisplay=true

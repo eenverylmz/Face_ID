@@ -1,0 +1,10 @@
+# Personal biometric data and evidence must never be committed
+references/*
+!references/.gitkeep
+intruders/
+logs/
+
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
